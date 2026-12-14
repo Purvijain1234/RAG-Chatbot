@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Chatbot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top n8n-style Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="5" cy="12" r="2.5"></circle>
+            <circle cx="19" cy="6" r="2.5"></circle>
+            <circle cx="19" cy="18" r="2.5"></circle>
+            <path d="M7.5 12h4l4.8-5M11.5 12l4.8 5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">RAG Chatbot</h1>
+          <span class="brand-sub">Groq LPU + FastEmbed PDF Workflow</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-view="workspace" role="tab" aria-selected="true">
+          <span class="tab-dot"></span>
+          Chat &amp; Upload
+        </button>
+        <button class="nav-tab" data-view="architecture" role="tab" aria-selected="false">
+          <span class="tab-dot"></span>
+          RAG Pipeline Flow
+        </button>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="control-group">
+          <label for="modelSelect">Model</label>
+          <select id="modelSelect"></select>
+        </div>
+        <div class="control-group">
+          <label for="apiKeyInput">Groq Key</label>
+          <input
+            id="apiKeyInput"
+            type="password"
+            placeholder="gsk_... (or .env)"
+            autocomplete="off"
+          />
+          <span id="envKeyBadge" class="env-badge hidden" title="GROQ_API_KEY detected in .env">.env</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- View 1: Workspace (Upload + Live Working Summary + Chat + PDF References) -->
+    <main id="view-workspace" class="view active">
+      <section class="upload-section">
+        <div id="uploadDropzone" class="upload-card">
+          <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" hidden />
+          <div class="upload-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="12" y1="18" x2="12" y2="12"></line>
+              <polyline points="9 15 12 12 15 15"></polyline>
+            </svg>
+          </div>
+          <div class="upload-copy">
+            <h2 id="uploadTitle">Upload your PDF Document</h2>
+            <p id="uploadSubtitle">
+              Drag &amp; drop a PDF here or <button id="browseBtn" type="button" class="link-btn">browse file</button> to extract pages, chunk text, and build the vector index.
+            </p>
+          </div>
+          <div id="kbStats" class="kb-stats hidden">
+            <div class="stat-pill"><span class="stat-label">File</span><strong id="statFile">—</strong></div>
+            <div class="stat-pill"><span class="stat-label">Pages</span><strong id="statPages">0</strong></div>
+            <div class="stat-pill"><span class="stat-label">Chunks</span><strong id="statChunks">0</strong></div>
+            <button id="replacePdfBtn" type="button" class="btn-secondary">Replace PDF</button>
+          </div>
+        </div>
+        <div id="uploadStatus" class="upload-status hidden"></div>
+      </section>
+
+      <!-- Live Working Summary Strip (n8n Node Execution Trace) -->
+      <section id="executionPanel" class="execution-panel hidden">
+        <div class="panel-header">
+          <span class="panel-title">Live Pipeline Execution</span>
+          <span id="executionTimer" class="panel-meta">Ready</span>
+        </div>
+        <div class="trace-nodes">
+          <div class="trace-node" data-step="embed">
+            <div class="node-head">
+              <span class="node-status-dot"></span>
+              <span class="node-name">1. Embed Query</span>
+            </div>
+            <p class="node-detail">Waiting for query...</p>
+          </div>
+          <div class="trace-arrow">→</div>
+          <div class="trace-node" data-step="retrieve">
+            <div class="node-head">
+              <span class="node-status-dot"></span>
+              <span class="node-name">2. Vector Search</span>
+            </div>
+            <p class="node-detail">Waiting for query...</p>
+          </div>
+          <div class="trace-arrow">→</div>
+          <div class="trace-node" data-step="prompt">
+            <div class="node-head">
+              <span class="node-status-dot"></span>
+              <span class="node-name">3. Grounded Prompt</span>
+            </div>
+            <p class="node-detail">Waiting for query...</p>
+          </div>
+          <div class="trace-arrow">→</div>
+          <div class="trace-node" data-step="generate">
+            <div class="node-head">
+              <span class="node-status-dot"></span>
+              <span class="node-name">4. Groq LLM</span>
+            </div>
+            <p class="node-detail">Waiting for query...</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chat Feed & Input -->
+      <section class="chat-panel">
+        <div id="chatMessages" class="chat-messages">
+          <div class="empty-chat">
+            <div class="empty-badge">PDF Knowledge Assistant</div>
+            <h3>Ask questions about your uploaded PDF</h3>
+            <p>Once a PDF is indexed, type a question below. You will see each pipeline step execute live, followed by the Groq answer and exact PDF page references.</p>
+          </div>
+        </div>
+
+        <form id="chatForm" class="chat-input-bar">
+          <input
+            id="chatInput"
+            type="text"
+            placeholder="Upload a PDF first, then ask a question..."
+            disabled
+            autocomplete="off"
+          />
+          <button id="sendBtn" type="submit" class="btn-primary" disabled>
+            <span>Execute</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            </svg>
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <!-- View 2: Interactive RAG Pipeline Flow & Project Working -->
+    <main id="view-architecture" class="view">
+      <div class="arch-header">
+        <div>
+          <h2>RAG Pipeline &amp; Project Working</h2>
+          <p>Click any node on the workflow canvas below to inspect how this project processes documents and answers questions.</p>
+        </div>
+        <div class="arch-legend">
+          <span class="legend-item"><i class="dot ingest"></i> Ingestion Flow</span>
+          <span class="legend-item"><i class="dot query"></i> Query &amp; Groq Flow</span>
+        </div>
+      </div>
+
+      <div class="canvas-board">
+        <!-- Lane 1: Ingestion Pipeline -->
+        <div class="flow-lane">
+          <div class="lane-label">Workflow A — PDF Ingestion &amp; Indexing</div>
+          <div class="flow-row">
+            <button class="wf-node active" data-node="upload">
+              <strong>PDF Upload</strong>
+              <small>server.py (/api/upload)</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="extract">
+              <strong>PyMuPDF Extractor</strong>
+              <small>utils/pdf_loader.py</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="chunk">
+              <strong>Text Chunker</strong>
+              <small>utils/chunking.py</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="embed_doc">
+              <strong>FastEmbed Indexer</strong>
+              <small>utils/embeddings.py</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="vectordb">
+              <strong>Vector Store</strong>
+              <small>In-Memory 384-d</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- Lane 2: Query & Generation Pipeline -->
+        <div class="flow-lane">
+          <div class="lane-label">Workflow B — Retrieval &amp; Groq Streaming Answer</div>
+          <div class="flow-row">
+            <button class="wf-node" data-node="query">
+              <strong>User Question</strong>
+              <small>server.py (/api/chat)</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="embed_query">
+              <strong>Query Embedder</strong>
+              <small>BAAI/bge-small-en-v1.5</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="retrieve">
+              <strong>Cosine Retriever</strong>
+              <small>utils/retrieval.py</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="prompt">
+              <strong>Context Assembler</strong>
+              <small>utils/prompts.py</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="groq">
+              <strong>Groq LPU Chat</strong>
+              <small>Groq Streaming SSE</small>
+            </button>
+            <div class="wf-connector"></div>
+            <button class="wf-node" data-node="cite">
+              <strong>Answer + PDF Refs</strong>
+              <small>Page &amp; Score Cards</small>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Node Inspector Panel -->
+      <section id="nodeInspector" class="inspector-card">
+        <div class="inspector-head">
+          <h3 id="inspectorTitle">PDF Upload</h3>
+          <code id="inspectorFile">Rag_Chatbot/server.py</code>
+        </div>
+        <p id="inspectorDesc"></p>
+        <div id="inspectorMeta" class="inspector-meta"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
