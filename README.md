@@ -2,6 +2,8 @@
 
 A lightweight, local-embedding Retrieval-Augmented Generation (RAG) web application for chatting with PDF documents, powered by **FastAPI**, **FastEmbed** (`BAAI/bge-small-en-v1.5` ONNX), **PyMuPDF**, and **Groq**.
 
+**Live Demo:** https://rag-chatbot-sklm.onrender.com
+
 ## Features
 
 - **PDF Upload & Indexing**: Drag-and-drop any PDF to extract pages, split into overlapping word-boundary chunks, and generate 384-d embeddings locally without Ollama or PyTorch.
