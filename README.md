@@ -9,6 +9,14 @@ A lightweight, local-embedding Retrieval-Augmented Generation (RAG) web applicat
 - **Grounded Answers + PDF References**: Streams responses from Groq alongside exact PDF page numbers, cosine similarity scores, and source excerpts.
 - **Interactive RAG Pipeline Flow**: Visualizes both the ingestion workflow and the query/generation workflow with a clickable node inspector.
 
+## Screenshots
+
+### Chat & PDF Upload Interface
+![Chat and Upload UI](assets/chat-upload-ui.png)
+
+### RAG Pipeline & Project Working
+![RAG Pipeline Flow](assets/rag-pipeline-flow.jpg)
+
 ## Project Structure
 
 ```text
